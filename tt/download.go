@@ -3,7 +3,6 @@ package tt
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/cavaliergopher/grab/v3"
 	"io"
 	"log/slog"
 	"net/http"
@@ -11,6 +10,8 @@ import (
 	"path"
 	"sync"
 	"time"
+
+	"github.com/cavaliergopher/grab/v3"
 )
 
 var (
@@ -44,6 +45,8 @@ type DownloadOpt struct {
 	Retries int
 	// Download post in SD quality.
 	SD bool
+	// Download post in original quality (uses task API, slower but highest quality).
+	Original bool
 	// Log if you need it.
 	Log *slog.Logger
 }
@@ -93,7 +96,12 @@ func Download(url string, opt ...*DownloadOpt) (post *Post, filenames []string, 
 	if len(opt) > 0 {
 		opts = opt[0]
 	}
-	post, err = GetPost(url, !opts.SD)
+	// Use GetPostOriginal if Original flag is set, otherwise use regular GetPost
+	if opts.Original {
+		post, err = GetPostOriginal(url)
+	} else {
+		post, err = GetPost(url, !opts.SD)
+	}
 	if err != nil {
 		return nil, nil, fmt.Errorf("Download -> GetPost: %w", err)
 	}
@@ -106,7 +114,13 @@ func DownloadSingle(filename string, opt ...*DownloadOpt) (filenames string, err
 	if len(opt) > 0 {
 		opts = opt[0]
 	}
-	post, err := GetPost(filename, !opts.SD)
+	var post *Post
+	// Use GetPostOriginal if Original flag is set, otherwise use regular GetPost
+	if opts.Original {
+		post, err = GetPostOriginal(filename)
+	} else {
+		post, err = GetPost(filename, !opts.SD)
+	}
 	if err != nil {
 		return "", fmt.Errorf("DownloadSingle -> GetPost: %w", err)
 	}

@@ -3,10 +3,11 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/heilkit/tt/tt"
 	"log/slog"
 	"strings"
 	"time"
+
+	"github.com/heilkit/tt/tt"
 )
 
 const unixTimeStart = "1970-01-01 00:00:00"
@@ -28,8 +29,15 @@ func CmdInfo(url string) {
 	print(string(buffer))
 }
 
-func CmdVideo(url string, sd *bool, json_ *bool, to_ *string, directory *string, retries *int) {
-	post, err := tt.GetPost(url, !*sd)
+func CmdVideo(url string, sd *bool, original *bool, json_ *bool, to_ *string, directory *string, retries *int) {
+	var post *tt.Post
+	var err error
+	
+	if *original {
+		post, err = tt.GetPostOriginal(url)
+	} else {
+		post, err = tt.GetPost(url, !*sd)
+	}
 	if err != nil {
 		log.Error(fmt.Sprintf("%s: %s", url, err.Error()))
 	}
@@ -48,6 +56,7 @@ func CmdVideo(url string, sd *bool, json_ *bool, to_ *string, directory *string,
 			Retries:   *retries,
 			Fallback:  tt.FallbackToSD,
 			SD:        *sd,
+			Original:  *original,
 			Log:       log,
 		})
 		if err != nil {
@@ -59,6 +68,7 @@ func CmdVideo(url string, sd *bool, json_ *bool, to_ *string, directory *string,
 
 type CmdProfileOpt struct {
 	SD        bool
+	Original  bool
 	json      bool
 	until     string
 	retries   int
@@ -74,7 +84,7 @@ func CmdProfile(user string, opt CmdProfileOpt) (err error) {
 		}
 	}()
 
-	log.Info("Starting profile download", "user", user, "HD", !opt.SD)
+	log.Info("Starting profile download", "user", user, "HD", !opt.SD, "Original", opt.Original)
 
 	until, err := time.Parse(time.DateTime, opt.until)
 	if err != nil {
@@ -109,11 +119,21 @@ func CmdProfile(user string, opt CmdProfileOpt) (err error) {
 			continue
 		}
 
+		// If original quality is requested, fetch it for each post
+		if opt.Original {
+			originalPost, err := tt.GetPostOriginal(fmt.Sprintf("https://www.tiktok.com/@%s/video/%s", user, post.ID()))
+			if err == nil && originalPost.Original != "" {
+				post.Original = originalPost.Original
+				post.OriginalSize = originalPost.OriginalSize
+			}
+		}
+		
 		files, err := post.Download(&tt.DownloadOpt{
 			Directory: opt.directory,
 			Retries:   opt.retries,
 			Fallback:  tt.FallbackToSD,
 			SD:        opt.SD,
+			Original:  opt.Original,
 			Log:       log,
 		})
 		if err != nil {

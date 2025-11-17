@@ -3,9 +3,10 @@ package main
 import (
 	"flag"
 	"fmt"
-	"github.com/heilkit/tt/tt"
 	"log/slog"
 	"os"
+
+	"github.com/heilkit/tt/tt"
 )
 
 func main() {
@@ -17,6 +18,7 @@ func main() {
 	cmdInfo := flag.Bool("info", false, "print info about profiles")
 	until := flag.String("until", "1970-01-01 00:00:00", "don't download videos earlier than")
 	sd := flag.Bool("sd", false, "don't request HD sources of videos (less requests => notably faster)")
+	original := flag.Bool("original", false, "download videos in original quality (slower but highest quality, ~360MB vs ~60MB)")
 	directory := flag.String("dir", "./", "directory to save files")
 	to_ := flag.String("to", "", "filename to save the video (the default is generated automatically)")
 	maxSize := flag.Int64("max-size", 4096, "download only videos smaller than <VALUE> MB")
@@ -52,6 +54,7 @@ func main() {
 		case *cmdProfile:
 			if err := CmdProfile(url, CmdProfileOpt{
 				SD:        *sd,
+				Original:  *original,
 				json:      *json_,
 				until:     *until,
 				retries:   *retries,
@@ -66,7 +69,7 @@ func main() {
 			CmdInfo(url)
 
 		default:
-			CmdVideo(url, sd, json_, to_, directory, retries)
+			CmdVideo(url, sd, original, json_, to_, directory, retries)
 		}
 
 	}
